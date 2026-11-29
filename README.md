@@ -29,7 +29,12 @@ Dieses Projekt ist kostenlos und quelloffen. Jede Schule kann es ohne Installati
 
 ![Übungsmodus für Schüler: Auswahl der Themen](docs/screenshot-ueben.png)
 
-**Ausprobieren:** [`dist/aufgaben-generator.html`](dist/aufgaben-generator.html) herunterladen
+**Direkt im Browser ausprobieren:**
+
+- [Aufgaben-Generator für Lehrkräfte](https://tobilamm-ctrl.github.io/mathe-generator-mittelschule/dist/aufgaben-generator.html)
+- [Übungsmodus für Schüler](https://tobilamm-ctrl.github.io/mathe-generator-mittelschule/dist/ueben.html)
+
+Für die Nutzung ohne Internet [`dist/aufgaben-generator.html`](dist/aufgaben-generator.html) herunterladen
 (auf der Dateiseite „Download raw file“) und per Doppelklick öffnen.
 
 ## Benutzen
