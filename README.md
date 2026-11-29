@@ -1,7 +1,36 @@
 # Aufgaben-Generator Mathematik (Mittelschule Bayern)
 
-Erzeugt Arbeitsblätter mit Zufallsaufgaben samt Lösungsblatt als Word-Datei.
-Alles steckt in **einer** Datei, die ohne Internet im Browser läuft.
+[![Lizenz: GPL v3](https://img.shields.io/badge/Lizenz-GPL%20v3-blue.svg)](LICENSE)
+![Offline nutzbar](https://img.shields.io/badge/offline-ohne%20Installation-2e7d5b.svg)
+![Klassen 5–10](https://img.shields.io/badge/Klassen-5%E2%80%9310-orange.svg)
+
+Ein freier Generator für Mathe-Arbeitsblätter mit Lösungsblatt. Die Aufgaben folgen dem
+**LehrplanPLUS der bayerischen Mittelschule** (Klassen 5 bis 9 und Klasse 10 im M-Zug).
+Er wird entwickelt von einer Lehrkraft für Lehrkräfte.
+
+- **Über 180 Aufgabentypen**, getrennt nach Regelklasse und M-Zug, jeweils in drei Niveaustufen
+- **Zufallszahlen**: Jedes Blatt ist neu. Mit Gruppe A/B ist es für Proben geeignet.
+- **Vollständige Lösungswege** mit Zwischenschritten auf dem Lösungsblatt
+- **Skizzen und Diagramme** (Figuren, Körper, Kreis- und Säulendiagramme, Zahlenstrahl), die auch in Word und OneNote erscheinen
+- **Word-Datei zum Weiterbearbeiten**, kein starres PDF
+- **Quali-Training** im Stil der Abschlussprüfungen 2021–2025
+- **Übungsmodus für Schüler** am Bildschirm, mit Tipps und automatischer Kontrolle
+- **Datenschutzfreundlich**: eine einzige HTML-Datei, läuft offline im Browser, ohne Konto und ohne Datenübertragung
+
+## Warum?
+
+Passende Übungsblätter mit Lösungswegen kosten Lehrkräfte viel Zeit. Kommerzielle Generatoren sind oft
+nicht auf den bayerischen Lehrplan abgestimmt, brauchen ein Konto oder verlangen ein Abo.
+Dieses Projekt ist kostenlos und quelloffen. Jede Schule kann es ohne Installation und ohne IT-Freigabe nutzen.
+
+## Ansehen
+
+![Aufgaben-Generator: links die Auswahl, rechts die Vorschau des Arbeitsblatts](docs/screenshot-generator.png)
+
+![Übungsmodus für Schüler: Auswahl der Themen](docs/screenshot-ueben.png)
+
+**Ausprobieren:** [`dist/aufgaben-generator.html`](dist/aufgaben-generator.html) herunterladen
+(auf der Dateiseite „Download raw file“) und per Doppelklick öffnen.
 
 ## Benutzen
 
@@ -78,9 +107,34 @@ Die Themenliste aller Klassen steht in `konzept/lehrplan-abgleich.md`.
 - `node tools/test-types.js [typ]` prüft alle Aufgabentypen
 - `node tools/sample-docx.js beispiel.docx typ1,typ2` erzeugt eine Beispiel-Word-Datei
 
-Schrift der Oberfläche: Familjen Grotesk (SIL Open Font License), eingebettet.
+## Mitmachen
+
+Rückmeldungen aus dem Unterricht sind sehr willkommen, gerne als
+[Issue](../../issues), zum Beispiel:
+
+- eine Aufgabe ist fachlich falsch oder der Sachkontext ist unrealistisch,
+- ein Lösungsschritt fehlt oder ist für Schüler schwer nachvollziehbar,
+- ein Thema aus dem Lehrplan fehlt,
+- Ideen für neue Aufgabentypen.
+
+Für Code-Beiträge beschreibt `tools/AUFGABENTYPEN.md`, wie ein Aufgabentyp aufgebaut ist.
+Vor einem Pull Request bitte die Prüfungen laufen lassen:
+
+```
+node tools/test-types.js --samples 0
+node tools/test-check.js
+node tools/audit-steps.js
+python3 tools/build.py
+```
 
 ## Lizenz
 
-© 2026. Dieses Werk ist lizenziert unter [Creative Commons Namensnennung – Nicht kommerziell 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/deed.de):
-Weitergeben und Anpassen für den Unterricht ist erlaubt, mit Namensnennung und Hinweis auf die Lizenz, aber nicht kommerziell.
+© 2026 tobilamm-ctrl
+
+Dieses Programm ist freie Software unter der [GNU General Public License, Version 3](LICENSE).
+Du darfst es nutzen, weitergeben und verändern, auch an Schulen, in der Fortbildung und auf Schulservern.
+Wer eine veränderte Fassung weitergibt, muss sie ebenfalls unter der GPL v3 mit Quelltext veröffentlichen.
+
+Die mit dem Generator erstellten Arbeitsblätter fallen nicht unter die GPL. Du kannst sie frei verwenden, weitergeben und veröffentlichen.
+
+Die eingebettete Schrift Familjen Grotesk steht unter der SIL Open Font License.
