@@ -31,6 +31,17 @@ Eine einzige HTML-Datei. Sie braucht weder Installation noch Internet und läuft
   Das funktioniert für Positivrunde, Aussagen, „eingebracht von“, Vorschläge, „Wer?“ und die Rollen.
 - Mehrere Anliegen erscheinen als **Reiter** und lassen sich direkt anwählen.
 - Die Sitzung läuft Schritt für Schritt nach dem Ablauf: Start & Rollen → Positivrunde → Rückblick → Anliegen → Abschluss → Protokoll.
+- **Protokoll-Umfang** (unter „Klasse“ oder direkt bei den Anliegen umschaltbar):
+  **Kurz** (Standard) – pro Anliegen nur Thema, eingebracht von, Art, Ergebnis, Beschluss, wer und bis wann. „Worum geht es?“, Aussagen und
+  Lösungsvorschläge lassen sich bei Bedarf aufklappen. **Normal** – zusätzlich „Worum geht es?“ und Vorschläge. **Ausführlich** – alles offen,
+  mit genauem Zählen. Was schon eingetragen ist, bleibt immer sichtbar.
+- **Abstimmen ohne Zählen:** pro Vorschlag „einstimmig / Mehrheit dafür / abgelehnt“ antippen (Grundschule: „alle dafür / die meisten dafür“),
+  beim Beschluss „einstimmig / mit Mehrheit“. Genaue Zahlen über „genau zählen“.
+- **Später ergänzen:** Ein Anliegen mit „✎ später ergänzen“ markieren, wenn in der Sitzung keine Zeit zum Aufschreiben ist. Die Startseite zeigt
+  danach „Noch zu ergänzen“. Eine beendete Sitzung wird erst gesperrt, wenn alles ergänzt ist (beim Verlassen der Sitzung).
+- **Rückblick in einer Zeile:** jeder offene Beschluss mit drei Knöpfen (umgesetzt / noch offen / nicht umsetzbar); „…“ öffnet Details und „teilweise“.
+- **Diktieren:** Ein Hinweis zeigt, wie man mit der Diktierfunktion des Geräts spricht statt tippt (iPad: Mikrofon auf der Tastatur,
+  Windows: Windows-Taste + H). Das Tool selbst nimmt nichts auf.
 - **Rollen** werden vorgeschlagen (wer am seltensten dran war). Die Rollen für die nächste Sitzung werden automatisch übernommen.
   Jede Rolle lässt sich pro Sitzung **abschalten** – dann übernimmt sie die Lehrkraft (z. B. am Anfang). „Ohne Rollen“ schaltet alle ab.
   Neue Sitzungen übernehmen die Auswahl der letzten Sitzung.

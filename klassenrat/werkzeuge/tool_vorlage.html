@@ -539,6 +539,39 @@ body.tafel .blitz { position: fixed; }
 .pf-abgabe { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 a.knopf { text-decoration: none; display: inline-flex; align-items: center; }
 
+/* Protokoll-Umfang, Abstimmen ohne Zählen, später ergänzen, Rückblick in einer Zeile, Diktat */
+.anliegen-leiste { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.anliegen-leiste .zeitplan { margin: 0; }
+.umfang-wahl { display: inline-flex; align-items: center; gap: 4px; background: #fff; border: 1.5px solid var(--linie); border-radius: 999px; padding: 3px 4px 3px 12px; }
+.umfang-wahl button { border: 0; background: transparent; border-radius: 999px; padding: 4px 12px; cursor: pointer; font-weight: 700; color: var(--leise); font-size: .88rem; }
+.umfang-wahl button.an { background: var(--akzent); color: #fff; }
+.umfang-liste { display: flex; flex-direction: column; gap: 8px; }
+.umfang-liste label { display: flex; gap: 10px; align-items: flex-start; border: 1.5px solid var(--linie); border-radius: 12px; padding: 10px 12px; cursor: pointer; background: #fff; }
+.umfang-liste label:has(input:checked) { border-color: var(--akzent); background: var(--akzent-hell); }
+.aufklapp-zeile { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
+.aufklappen { border: 1.5px dashed var(--linie); background: #fff; color: var(--akzent-dunkel); border-radius: 999px; padding: 6px 14px; font-weight: 700; cursor: pointer; font-size: .9rem; }
+.aufklappen:hover { border-color: var(--akzent); background: var(--akzent-hell); }
+.chips.urteil { gap: 6px; flex-wrap: wrap; }
+.chips.urteil .chip { font-size: .85rem; padding: 6px 12px; }
+.anliegen.spaeter { box-shadow: 0 0 0 3px var(--gelb); }
+.spaeter-hinweis { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #fff8e1; border: 1px solid #f3e1a6; border-radius: 12px; padding: 8px 12px; margin: 0 0 10px; font-size: .9rem; }
+.spaeter-knopf { white-space: nowrap; }
+.reiter .sp { color: #8a6400; font-weight: 800; }
+.prot-spaeter { font-weight: normal; font-style: italic; color: #8a6400; }
+.rb-zeile { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center; border: 1.5px solid var(--linie); border-radius: 14px; padding: 10px 14px; margin-bottom: 8px; background: #fff; }
+.rb-zeile.erledigt { border-color: #bfe0d4; background: #f6fbf9; }
+.rb-z-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rb-z-text .badge { align-self: flex-start; }
+.rb-z-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.rb-z-knoepfe button { display: inline-flex; align-items: center; gap: 5px; border: 2px solid var(--linie); background: #fff; border-radius: 999px; padding: 6px 12px; cursor: pointer; font-weight: 700; font-size: .85rem; color: var(--leise); }
+.rb-z-knoepfe button.an { border-color: var(--akzent); background: var(--akzent-hell); color: var(--akzent-dunkel); }
+.rb-z-knoepfe .mehr { padding: 6px 10px; }
+.rb-z-notiz { grid-column: 1 / -1; }
+@media (max-width: 720px) { .rb-zeile { grid-template-columns: 1fr; } }
+.diktat { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px dashed var(--linie); border-radius: 12px; padding: 6px 10px; margin: 0 0 10px; font-size: .88rem; color: var(--leise); }
+.diktat .x { margin-left: auto; }
+.anliegen textarea, .zeilen textarea, .anliegen .mit-frueher input, .beschluss-box textarea { font-size: 1.05rem; }
+
 #druck { display: none; }
 @media print {
   @page { size: A4; margin: 12mm; }
@@ -666,7 +699,7 @@ const SCHRITTE = [
 // ---------------------------------------------------------------------------
 const SPEICHER = "klassenrat-jpw-v1";
 let state = laden();
-const ui = { view: "sitzungen", sitzungId: null, schritt: "start", filter: "offen", ziel: null, anliegenIdx: 0, fokus: null };
+const ui = { view: "sitzungen", sitzungId: null, schritt: "start", filter: "offen", ziel: null, anliegenIdx: 0, fokus: null, auf: new Set() };
 
 function laden() {
   try {
@@ -1026,7 +1059,7 @@ function nachRender() {
   document.querySelectorAll("#sperrbereich.gesperrt :is(input, textarea, select)").forEach((el) => (el.disabled = true));
   document.querySelectorAll("#sperrbereich.gesperrt button[data-act]").forEach((b) => { if (!ERLAUBT_GESPERRT.includes(b.dataset.act)) b.disabled = true; });
 }
-function hoeheAnpassen(ta) { ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight + 3, 44) + "px"; }
+function hoeheAnpassen(ta) { ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight + 3, 52) + "px"; }
 
 // Ziel wechseln, ohne neu zu zeichnen (z. B. beim Klick in ein Textfeld)
 function zielAnzeigen() {
@@ -1128,6 +1161,15 @@ function fristenListe(offen) {
   }).join("")}</ul>`;
 }
 
+// Anliegen, die in der Sitzung als „später ergänzen“ markiert wurden
+function ergaenzenKarte(k) {
+  const liste = sortiert(k).flatMap((s) => s.anliegen.map((a, i) => ({ s, a, i })).filter((x) => x.a.spaeter));
+  if (!liste.length) return "";
+  return `<div class="hinweis-box">${bild("stift", "m")}<div style="flex:1"><b>Noch zu ergänzen: ${liste.length}</b>
+    <span class="leise klein">– in der Sitzung als „später ergänzen“ markiert. Antippen, ergänzen und „✓ ist ergänzt“ wählen.</span>
+    <div class="bk-liste">${liste.map((x) => `<button class="bk-eintrag" data-act="ergaenzen-oeffnen" data-arg="${x.s.id}|${x.i}">
+      <b>${esc(x.a.thema || "ohne Thema")}</b><span>Sitzung Nr. ${x.s.nr} · ${datum(x.s.datum)}</span></button>`).join("")}</div></div></div>`;
+}
 function viewSitzungen() {
   const k = klasse();
   const liste = sortiert(k).reverse();
@@ -1145,6 +1187,7 @@ function viewSitzungen() {
      ${offen.some(ueberfaellig) ? `<span class="badge ueberfaellig">${offen.filter(ueberfaellig).length} überfällig</span>` : ""}
      ${fristenListe(offen)}
      <div class="aktionen abstand"><button class="knopf mini zweit" data-act="view" data-arg="beschluesse">Beschlüsse ansehen</button></div></div></div>` : ""}
+  ${ergaenzenKarte(k)}
   ${briefkastenKarte(k)}
   ${!k.schueler.length ? `<div class="hinweis-box">${bild("leute", "m")}<div>Noch keine Klassenliste hinterlegt. <button class="knopf mini" data-act="view" data-arg="klasse">Jetzt eintragen</button></div></div>` : ""}
   <div class="liste-sitzungen">
@@ -1154,7 +1197,8 @@ function viewSitzungen() {
     return `<div class="karte sitzung-karte">
       <div class="datum-kachel">${d ? d.getDate() : "–"}<small>${d ? d.toLocaleDateString("de-DE", { month: "short" }) : ""}</small></div>
       <div><b>Sitzung Nr. ${s.nr}</b> <span class="leise">· ${datum(s.datum, true)}</span>
-        ${s.gesperrt ? ` <span class="badge" title="abgeschlossen am ${new Date(s.gesperrt).toLocaleString("de-DE")}">${bild("schloss", "s")} abgeschlossen</span>` : ""}<br>
+        ${s.gesperrt ? ` <span class="badge" title="abgeschlossen am ${new Date(s.gesperrt).toLocaleString("de-DE")}">${bild("schloss", "s")} abgeschlossen</span>`
+          : s.sperreNachErgaenzen ? ` <span class="badge teils" title="wird gesperrt, sobald alles ergänzt ist">${bild("stift", "s")} wird noch ergänzt</span>` : ""}<br>
         <span class="leise klein">${anz} ${anz === 1 ? T().einAnliegen : T().mehrere} · ${besch} Beschl${besch === 1 ? "uss" : "üsse"}${s.rollen.leitung ? " · " + T().leitung + ": " + esc(s.rollen.leitung) : ""}</span></div>
       <div class="aktionen">
         <button class="knopf zweit" data-act="oeffnen" data-arg="${s.id}">Öffnen</button>
@@ -1344,8 +1388,18 @@ function schrittStart(s, t) {
   </div>`;
 }
 
+// Hinweis auf die eingebaute Diktierfunktion des Geräts (das Tool selbst nimmt nichts auf)
+function diktatHinweis() {
+  if (state.diktatAus) return "";
+  const ua = navigator.userAgent;
+  const wie = istIOS ? "auf der Tastatur das Mikrofon 🎤 antippen" : /Android/.test(ua) ? "auf der Tastatur das Mikrofon antippen"
+    : /Windows/.test(ua) ? "Windows-Taste + H drücken" : /Mac/.test(ua) ? "zweimal die Fn- bzw. Mikrofon-Taste drücken" : "";
+  if (!wie) return "";
+  return `<p class="diktat">🎤 <span><b>Diktieren statt tippen:</b> ins Textfeld tippen, dann ${wie} und sprechen.</span>
+    <button class="x" data-act="diktat-aus" title="Hinweis ausblenden">✕</button></p>`;
+}
 function schrittPositiv(s, t) {
-  return `<div class="karte akzent">
+  return `${diktatHinweis()}<div class="karte akzent">
     <h3 style="margin-top:0">${bild("stern", "m")} ${t.positiv} <span class="leise klein">${t.positivTipp}</span></h3>
     ${namenZeilen(s.positiv, "positiv", "Was wurde gesagt?", t.positiv)}
   </div>`;
@@ -1360,6 +1414,20 @@ function weitergabeBox(s) {
 function schrittRueckblick(s, t) {
   return weitergabeBox(s) + schrittRueckblickBeschluesse(s, t);
 }
+// Rückblick in einer Zeile: Beschluss, Kurzinfo und drei Knöpfe; „…“ öffnet die ausführliche Karte
+function rueckblickZeile(b, s, t) {
+  const r = s.rueckblick[b.id] || {}, a = b.anliegen, gs = klasse().stufe === "gs", zu = ABGESCHLOSSEN.includes(r.status);
+  const faellig = a.bisWann && a.bisWann < s.datum && !zu;
+  const knoepfe = [["ja", "froh", t.status.ja], ["nein", "zurueck", gs ? "noch nicht" : "noch offen"], ["verworfen", "nicht_moeglich", t.status.verworfen]];
+  return `<div class="rb-zeile ${zu ? "erledigt" : ""}">
+    <div class="rb-z-text"><b>${esc(a.beschluss)}</b>
+      <span class="leise klein">${datum(b.sitzung.datum)}${a.wer?.length ? " · " + esc(namenText(a.wer)) : ""}${a.bisWann ? ` · bis ${datum(a.bisWann)}` : ""}${r.status === "teils" ? ` · ${esc(t.status.teils)}` : ""}</span>
+      ${faellig ? `<span class="badge ueberfaellig">Frist abgelaufen</span>` : ""}</div>
+    <div class="rb-z-knoepfe">${knoepfe.map(([st, ic, l]) => `<button class="${r.status === st ? "an" : ""}" data-act="rb-status" data-arg="${b.id}|${st}">${bild(ic, "s")}${esc(l)}</button>`).join("")}
+      <button class="mehr" data-act="rb-details" data-arg="${b.id}" title="Details, „${esc(t.status.teils)}“ und Bemerkung">…</button></div>
+    ${r.status === "verworfen" || r.notiz ? `<input type="text" class="rb-z-notiz" data-k="rueckblick.${b.id}.notiz" value="${esc(r.notiz)}" placeholder="${r.status === "verworfen" ? "Warum geht es nicht?" : "Bemerkung"}">` : ""}
+  </div>`;
+}
 function schrittRueckblickBeschluesse(s, t) {
   const offen = offeneFuer(s);
   if (!offen.length) return `<div class="karte leer">${bild("haken", "l")}<p><b>Keine offenen Beschlüsse.</b><br>Aus früheren Sitzungen ist nichts zu überprüfen.</p></div>`;
@@ -1370,8 +1438,11 @@ function schrittRueckblickBeschluesse(s, t) {
   };
   return `<div class="karte akzent">
     <h3 style="margin-top:0">${bild("zurueck", "m")} ${t.rueckblick} <span class="leise klein">${t.rueckblickTipp}</span></h3>
-    <p class="leise klein" style="margin-top:-4px">„${t.status.ja}“ und „${t.status.verworfen}“ schließen einen Beschluss ab. „${t.status.teils}“ und „${t.status.nein}“ lassen ihn offen – er erscheint beim nächsten Mal wieder.</p>
+    <p class="leise klein" style="margin-top:-4px">${umfang() !== "ausfuehrlich"
+      ? `Pro Beschluss einmal antippen. „${t.status.ja}“ und „${t.status.verworfen}“ schließen ihn ab, „${klasse().stufe === "gs" ? "noch nicht" : "noch offen"}“ kommt beim nächsten Mal wieder. „…“ zeigt Details.`
+      : `„${t.status.ja}“ und „${t.status.verworfen}“ schließen einen Beschluss ab. „${t.status.teils}“ und „${t.status.nein}“ lassen ihn offen – er erscheint beim nächsten Mal wieder.`}</p>
     ${offen.map((b) => {
+      if (umfang() !== "ausfuehrlich" && !ui.auf.has("rb:" + b.id)) return rueckblickZeile(b, s, t);
       const r = s.rueckblick[b.id] || {}, a = b.anliegen;
       const frueher = b.verlauf.filter((v) => v.nr < s.nr);
       const faellig = a.bisWann && a.bisWann < s.datum;
@@ -1390,8 +1461,8 @@ function schrittRueckblickBeschluesse(s, t) {
               <div>${a.wer?.length ? a.wer.map((n) => `<span class="nchip">${esc(n)}</span>`).join("") : "–"}</div></div>
             <div class="rb-fakt ${faellig && !zu ? "warn" : ""}"><small>${bild("uhr")} Bis wann?</small>
               <div>${a.bisWann ? datum(a.bisWann, true) : "ohne Frist"}</div>${faellig && !zu ? `<p>Frist ist abgelaufen</p>` : ""}</div>
-            ${stimmen ? `<div class="rb-fakt"><small>${bild("hand")} Abstimmung</small><div>${stimmen.ja || 0} dafür · ${stimmen.nein || 0} dagegen${stimmen.enth ? ` · ${stimmen.enth} Enth.` : ""}</div>
-              ${a.einstimmig ? `<p>${esc(a.einstimmig)}</p>` : ""}</div>` : ""}
+            ${(stimmen && abstimmungText(stimmen)) || a.einstimmig ? `<div class="rb-fakt"><small>${bild("hand")} Abstimmung</small><div>${esc((stimmen && abstimmungText(stimmen)) || a.einstimmig)}</div>
+              ${a.einstimmig && stimmen && abstimmungText(stimmen) ? `<p>${esc(a.einstimmig)}</p>` : ""}</div>` : ""}
           </div>
           ${frueher.length ? `<p class="leise klein" style="margin:-4px 0 10px">Bisherige Überprüfungen: ${frueher.map((v) => `Nr. ${v.nr} ${t.status[v.status]}${v.notiz ? ` („${esc(v.notiz)}“)` : ""}`).join(" · ")}</p>` : ""}
           <div class="rb-frage"><b>${klasse().stufe === "gs" ? "Hat es geklappt?" : "Wurde der Beschluss umgesetzt?"}</b>
@@ -1410,7 +1481,7 @@ function schrittRueckblickBeschluesse(s, t) {
 
 function anliegenReiter(s, t) {
   return `<div class="reiter">${s.anliegen.map((a, i) => `<button class="${i === ui.anliegenIdx ? "aktiv" : ""}" data-act="anliegen-tab" data-arg="${i}" title="${esc(a.thema)}">
-      <span class="n">${i + 1}</span><span class="t">${esc(a.thema || t.einAnliegen + " " + (i + 1))}</span><span class="erg ${a.ergebnis}"></span></button>`).join("")}
+      <span class="n">${i + 1}</span><span class="t">${esc(a.thema || t.einAnliegen + " " + (i + 1))}</span>${a.spaeter ? `<span class="sp" title="wird später ergänzt">✎</span>` : ""}<span class="erg ${a.ergebnis}"></span></button>`).join("")}
     <button class="neu" data-act="anliegen-neu">＋ ${t.einAnliegen}</button></div>`;
 }
 
@@ -1426,7 +1497,8 @@ function schrittAnliegen(s, t) {
     <div class="aktionen abstand"><button class="knopf mini" data-act="bk-alle">Alle übernehmen</button></div></div></div>` : ""}
   ${vertagt.length ? `<div class="hinweis-box info">${bild("zurueck", "m")}<div><b>Vertagt aus Sitzung ${vorher.nr}:</b> ${vertagt.map((a) => esc(a.thema || "ohne Thema")).join(", ")}
     <div class="aktionen abstand"><button class="knopf mini" data-act="vertagt-uebernehmen">Übernehmen</button></div></div></div>` : ""}
-  ${s.anliegen.length && !pr.kind ? zeitplanZeile(s, k, t) : ""}
+  ${pr.kind ? "" : `<div class="anliegen-leiste">${umfangWahl(k)}${s.anliegen.length ? zeitplanZeile(s, k, t) : ""}</div>`}
+  ${s.anliegen.length ? diktatHinweis() : ""}
   ${s.anliegen.length ? anliegenKarte(s.anliegen[ui.anliegenIdx], ui.anliegenIdx, t, k)
     : `<div class="karte leer">${bild("wandzeitung", "l")}<p>Noch kein ${t.einAnliegen}. Trage die ${t.mehrere} von der Wandzeitung ein${(k.briefkasten || []).length ? " oder übernimm sie aus dem Briefkasten" : ""}.</p>
        <button class="knopf" data-act="anliegen-neu">＋ ${t.einAnliegen}</button></div>`}`;
@@ -1442,43 +1514,87 @@ function zeitplanZeile(s, k, t) {
     ${offen && offen !== summe ? ` · noch ${offen} min offen` : ""}${ende ? ` · fertig etwa um ${ende}` : ""}
     <span class="leise klein">${k.autoTimer === false ? "· Timer von Hand starten" : "· Der Timer startet beim Öffnen eines " + (k.stufe === "gs" ? "Themas" : "Anliegens") + "."}</span></p>`;
 }
+// --- Protokoll-Umfang: kurz (nur das Ergebnis), normal, ausführlich -------------------------------
+// Bei „kurz“ und „normal“ sind Teile eingeklappt; was schon Inhalt hat, ist immer offen.
+const UMFAENGE = [
+  ["kurz", "Kurz", "Thema, Ergebnis, wer und bis wann. Alles andere bei Bedarf aufklappen."],
+  ["normal", "Normal", "Zusätzlich „Worum geht es?“ und die Lösungsvorschläge. Aussagen bei Bedarf."],
+  ["ausfuehrlich", "Ausführlich", "Alles offen: Aussagen mit Redeliste, Vorschläge mit genauem Zählen."],
+];
+const umfang = (k = klasse()) => (UMFAENGE.some(([x]) => x === k?.umfang) ? k.umfang : "kurz");
+function teilOffen(a, teil) {
+  const u = umfang();
+  if (ui.auf.has(a.id + ":" + teil)) return true;
+  if (teil === "worum") return u !== "kurz" || !!a.worum;
+  if (teil === "vorschlaege") return u !== "kurz" || a.vorschlaege.some((v) => v.text || v.von?.length);
+  if (teil === "aussagen") return u === "ausfuehrlich" || a.aussagen.length > 0 || a.redeliste.length > 0;
+  return true;
+}
+const aufklappKnopf = (a, teil, text) => `<button class="aufklappen" data-act="aufklappen" data-arg="${a.id}:${teil}">＋ ${text}</button>`;
+function umfangWahl(k) {
+  return `<div class="umfang-wahl" title="Wie viel wird mitgeschrieben? (gilt für die Klasse)"><span class="leise klein">Protokoll:</span>
+    ${UMFAENGE.map(([x, l, h]) => `<button class="${umfang(k) === x ? "an" : ""}" data-act="umfang" data-arg="${x}" title="${esc(h)}">${l}</button>`).join("")}</div>`;
+}
+// --- Abstimmen ohne Zählen ------------------------------------------------------------------------
+const URTEILE = [["einstimmig", "einstimmig", "alle dafür"], ["mehrheit", "Mehrheit dafür", "die meisten dafür"], ["abgelehnt", "abgelehnt", "abgelehnt"]];
+const gezaehlt = (v) => (v.ja || 0) + (v.nein || 0) + (v.enth || 0) > 0;
+function abstimmungText(v, gs) {
+  if (gezaehlt(v)) return `${v.ja || 0} dafür · ${v.nein || 0} dagegen${!gs && v.enth ? ` · ${v.enth} Enth.` : ""}`;
+  const u = URTEILE.find(([x]) => x === v.urteil);
+  return u ? (gs ? u[2] : u[1]) : "";
+}
+// Rangfolge für „Vorschlag mit den meisten Stimmen übernehmen“
+const stimmGewicht = (v) => (gezaehlt(v) ? (v.ja || 0) - (v.nein || 0) : { einstimmig: 1000, mehrheit: 500, abgelehnt: -1000 }[v.urteil] || 0);
+// Beschluss-Abstimmung: gespeichert wie bisher als „einstimmig“ / „mit Mehrheit“
+const BESCHLUSS_ABST = [["einstimmig", "einstimmig", "alle dafür"], ["mit Mehrheit", "mit Mehrheit", "die meisten dafür"]];
+
 function anliegenKarte(a, i, t, k) {
   const p = `anliegen.${i}`;
   const gs = k.stufe === "gs";
   const nr = (x) => `${t.einAnliegen} ${i + 1}: ${x}`;
-  return `<div class="karte anliegen">
+  const zaehlenOffen = (v) => umfang(k) === "ausfuehrlich" || gezaehlt(v) || ui.auf.has(a.id + ":zaehlen");
+  return `<div class="karte anliegen ${a.spaeter ? "spaeter" : ""}">
     <div class="anliegen-kopf">
       <span class="nr">${i + 1}</span>
       <input type="text" data-k="${p}.thema" data-reiter value="${esc(a.thema)}" placeholder="${t.einAnliegen}: Worum geht es in einem Satz?">
       ${pr.kind ? "" : `<label class="minuten" title="Geplante Zeit für dieses ${t.einAnliegen}">${bild("uhr", "s")}<input type="number" min="1" max="90" data-k="${p}.minuten" data-typ="zahl" value="${minutenFuer(a, k)}"> min</label>
       <button class="knopf mini zweit" data-act="timer-start" data-arg="${i}" title="Timer für dieses ${t.einAnliegen} starten / fortsetzen">${timer.aid === a.id && timer.laeuft ? "⏸ Pause" : "▶ Timer"}</button>
+      <button class="knopf mini ${a.spaeter ? "" : "rand"} spaeter-knopf" data-act="spaeter" data-arg="${i}" title="Jetzt nur das Nötigste – nach der Sitzung ergänzen">${a.spaeter ? "✎ wird ergänzt" : "✎ später ergänzen"}</button>
       <button class="x" data-act="anliegen-weg" data-arg="${i}" title="${t.einAnliegen} löschen">✕</button>`}
     </div>
+    ${a.spaeter && !pr.kind ? `<p class="spaeter-hinweis">${bild("stift", "s")} Als „später ergänzen“ markiert. Nach der Sitzung erscheint es auf der Startseite unter „Noch zu ergänzen“.
+      <button class="knopf mini" data-act="spaeter" data-arg="${i}">✓ ist ergänzt</button></p>` : ""}
     ${sprechzeitText(a) ? `<p class="sprechzeit">${bild("uhr", "s")} besprochen: ${sprechzeitText(a)}${a.minuten || k.timer ? ` <span class="leise">(geplant ${minutenFuer(a, k)} min)</span>` : ""}</p>` : ""}
     <div class="raster">
       <div class="feld"><span class="zeile">${t.von}</span>${namensFeld(`${p}.von`, a.von, nr(t.von))}</div>
     </div>
     <div class="feld abstand"><span class="zeile">Art</span><div class="chips art-wahl">
       ${[...arten(k), ...(a.art && !arten(k).includes(a.art) ? [a.art] : [])].map((x) => `<button class="chip ${a.art === x ? "an" : ""}" data-act="art" data-arg="${i}|${esc(x)}">${esc(x)}</button>`).join("")}</div></div>
-    <label class="feld abstand">${t.worum}<textarea rows="2" data-k="${p}.worum">${esc(a.worum)}</textarea></label>
+    ${teilOffen(a, "worum") ? `<label class="feld abstand">${t.worum}<textarea rows="2" data-k="${p}.worum">${esc(a.worum)}</textarea></label>` : ""}
 
-    <h3>${bild("sprechen")} ${t.aussagen} <span class="leise klein">${gs ? "" : "Betroffene zuerst, dann die Klasse"}</span></h3>
+    ${teilOffen(a, "aussagen") ? `<h3>${bild("sprechen")} ${t.aussagen} <span class="leise klein">${gs ? "" : "Betroffene zuerst, dann die Klasse"}</span></h3>
     ${redeliste(a, i, p, nr("Redeliste"))}
-    ${namenZeilen(a.aussagen, p + ".aussagen", t.aussage, nr(t.aussagen))}
+    ${namenZeilen(a.aussagen, p + ".aussagen", t.aussage, nr(t.aussagen))}` : ""}
 
-    <h3>${bild(gs ? "idee" : "hand")} ${t.vorschlaege}</h3>
+    ${teilOffen(a, "vorschlaege") ? `<h3>${bild(gs ? "idee" : "hand")} ${t.vorschlaege}</h3>
     <div class="zeilen">${a.vorschlaege.map((v, j) => `<div class="vorschlag">
       ${namensFeld(`${p}.vorschlaege.${j}.von`, v.von, nr(`${t.vorschlag} ${j + 1} – von`))}
       <div class="mit-frueher"><input type="text" data-k="${p}.vorschlaege.${j}.text" data-frueher value="${esc(v.text)}" placeholder="${t.vorschlag}"><div class="frueher"></div></div>
-      <div class="zaehler-gruppe">
+      ${zaehlenOffen(v) ? `<div class="zaehler-gruppe">
         ${zaehler(`${p}.vorschlaege.${j}.ja`, v.ja, "daumen_hoch", "dafür")}
         ${zaehler(`${p}.vorschlaege.${j}.nein`, v.nein, "daumen_runter", "dagegen")}
         ${gs ? "" : zaehler(`${p}.vorschlaege.${j}.enth`, v.enth, null, "Enthaltung")}
-      </div>
+      </div>` : `<div class="chips urteil">${URTEILE.map(([x, ms, g]) => `<button class="chip ${v.urteil === x ? "an" : ""}" data-act="urteil" data-arg="${i}|${j}|${x}">${gs ? g : ms}</button>`).join("")}</div>`}
       <button class="x" data-act="zeile-weg" data-arg="${p}.vorschlaege.${j}" title="Vorschlag entfernen">✕</button>
-      ${schnellAbstimmung(v, i, j, gs)}
+      ${zaehlenOffen(v) ? schnellAbstimmung(v, i, j, gs) : ""}
     </div>`).join("")}</div>
-    <div class="aktionen abstand"><button class="knopf mini zweit" data-act="vorschlag-neu" data-arg="${i}">＋ ${t.vorschlag}</button></div>
+    <div class="aktionen abstand"><button class="knopf mini zweit" data-act="vorschlag-neu" data-arg="${i}">＋ ${t.vorschlag}</button>
+      ${!a.vorschlaege.some(zaehlenOffen) ? `<button class="aufklappen" data-act="aufklappen" data-arg="${a.id}:zaehlen">genau zählen</button>` : ""}</div>` : ""}
+
+    ${teilOffen(a, "worum") && teilOffen(a, "aussagen") && teilOffen(a, "vorschlaege") ? "" : `<div class="aufklapp-zeile">
+      ${teilOffen(a, "worum") ? "" : aufklappKnopf(a, "worum", gs ? "Worum geht es?" : "Worum geht es?")}
+      ${teilOffen(a, "aussagen") ? "" : aufklappKnopf(a, "aussagen", t.aussagen)}
+      ${teilOffen(a, "vorschlaege") ? "" : aufklappKnopf(a, "vorschlaege", t.vorschlaege)}</div>`}
 
     <h3>${bild("beschluss")} Ergebnis</h3>
     <div class="ergebnis">${ERGEBNISSE.map(([v, l]) => `<label><input type="radio" name="erg-${a.id}" data-k="${p}.ergebnis" data-neu-zeichnen value="${v}" ${a.ergebnis === v ? "checked" : ""}> ${v === "beschluss" ? t.beschluss : l}</label>`).join("")}</div>
@@ -1489,8 +1605,8 @@ function anliegenKarte(a, i, t, k) {
       <div class="raster abstand">
         <div class="feld"><span class="zeile">Wer?</span>${namensFeld(`${p}.wer`, a.wer, nr("Wer setzt den Beschluss um?"))}</div>
         <label class="feld"><span class="zeile">Bis wann?</span><input type="date" data-k="${p}.bisWann" value="${esc(a.bisWann)}"></label>
-        ${gs ? "" : `<label class="feld"><span class="zeile">Abstimmung</span><select class="feld" data-k="${p}.einstimmig"><option value="">–</option>
-          <option ${a.einstimmig === "einstimmig" ? "selected" : ""}>einstimmig</option><option ${a.einstimmig === "mit Mehrheit" ? "selected" : ""}>mit Mehrheit</option></select></label>`}
+        <div class="feld"><span class="zeile">Abstimmung</span><div class="chips urteil">${BESCHLUSS_ABST.map(([x, ms, g]) =>
+          `<button class="chip ${a.einstimmig === x ? "an" : ""}" data-act="beschluss-abst" data-arg="${i}|${x}">${gs ? g : ms}</button>`).join("")}</div></div>
       </div></div>` : ""}
     ${a.ergebnis === "weiter" ? `<div class="beschluss-box"><label class="feld">Weitergeben an<input type="text" data-k="${p}.weiterAn" value="${esc(a.weiterAn)}" placeholder="${gs ? "Lehrkraft, Schulleitung …" : "Lehrkraft, SMV, Schulleitung …"}"></label>
       <label class="feld abstand">${gs ? "Das wünschen wir uns" : "Unser Antrag"}<textarea rows="2" data-k="${p}.antrag" placeholder="${esc(antragVorschlag(a) || (gs ? "Was soll passieren?" : "Was soll die SMV / Schulleitung tun?"))}">${esc(a.antrag)}</textarea></label>
@@ -2126,13 +2242,13 @@ function protokollHTML(s) {
   ${s.anliegen.length ? s.anliegen.map((a, i) => {
     const vs = a.vorschlaege.filter((v) => v.text);
     const erg = { beschluss: t.beschluss, vertagt: "vertagt", keine: "keine Einigung", weiter: "weitergegeben an " + (a.weiterAn || "…") }[a.ergebnis] || "–";
-    return `<div class="prot-block"><div class="bt">${t.einAnliegen} ${i + 1}: ${esc(a.thema || "")}</div>
+    return `<div class="prot-block"><div class="bt">${t.einAnliegen} ${i + 1}: ${esc(a.thema || "")}${a.spaeter ? ` <span class="prot-spaeter">– wird noch ergänzt</span>` : ""}</div>
       <p><b>${t.von}:</b> ${esc(namenText(a.von) || "–")}${a.art ? ` &nbsp;·&nbsp; <b>Art:</b> ${esc(a.art)}` : ""}${sprechzeitText(a)
         ? ` &nbsp;·&nbsp; <b>Zeit:</b> ${sprechzeitText(a)} (geplant ${minutenFuer(a, k)} min)` : ""}</p>
       ${a.worum ? `<p><b>${t.worum.replace(/ \(.*\)/, "")}</b> ${esc(a.worum)}</p>` : ""}
       ${voll(a.aussagen).length ? `<p><b>${t.aussagen}</b></p>` + tab(["Name", "Aussage"], voll(a.aussagen).map((z) => [esc(namenText(z.namen)), esc(z.text)])) : ""}
-      ${vs.length ? `<p><b>${t.vorschlaege}</b></p>` + tab([t.vorschlag, "von", "dafür", "dagegen", ...(k.stufe === "gs" ? [] : ["Enth."])],
-        vs.map((v) => [esc(v.text), esc(namenText(v.von)), v.ja || 0, v.nein || 0, ...(k.stufe === "gs" ? [] : [v.enth || 0])])) : ""}
+      ${vs.length ? `<p><b>${t.vorschlaege}</b></p>` + tab([t.vorschlag, "von", "Abstimmung"],
+        vs.map((v) => [esc(v.text), esc(namenText(v.von)), esc(abstimmungText(v, k.stufe === "gs") || "–")])) : ""}
       <p><b>Ergebnis:</b> ${erg}${a.einstimmig ? ` (${esc(a.einstimmig)})` : ""}</p>
       ${a.ergebnis === "beschluss" ? `<p><b>${t.beschluss}:</b> ${esc(a.beschluss)}<br><b>Wer?</b> ${esc(namenText(a.wer) || "–")} &nbsp;·&nbsp; <b>Bis wann?</b> ${datum(a.bisWann)}</p>` : ""}
     </div>`;
@@ -2191,7 +2307,7 @@ function rollenHilfeHTML(s, basis) {
 }
 
 // --- Weitergabe an SMV, Schülerrat oder Schulleitung: Antrag zum Ausdrucken oder als Text ----------------
-const antragVorschlag = (a) => a.vorschlaege.filter((v) => v.text).sort((x, y) => (y.ja || 0) - (x.ja || 0))[0]?.text || "";
+const antragVorschlag = (a) => a.vorschlaege.filter((v) => v.text).sort((x, y) => stimmGewicht(y) - stimmGewicht(x))[0]?.text || "";
 const WG_STATUS = [["gesendet", "abgegeben"], ["angenommen", "angenommen"], ["teilweise", "teilweise"], ["abgelehnt", "abgelehnt"]];
 const wgFertig = (st) => ["angenommen", "teilweise", "abgelehnt"].includes(st);
 // alle weitergegebenen Anliegen einer Klasse (Rückmeldung steht in k.weitergaben, nicht in der gesperrten Sitzung)
@@ -2208,8 +2324,8 @@ function antragHTML(k, s, a) {
       <div><small>Ansprechpartner/in</small>${rolleAktiv(s, "leitung") && s.rollen.leitung ? `${esc(s.rollen.leitung)} (${esc(t.leitung)})` : ""}${k.lehrkraft ? `${rolleAktiv(s, "leitung") && s.rollen.leitung ? "<br>" : ""}${esc(k.lehrkraft)} (Klassenlehrkraft)` : ""}</div></div>
     <h4>${bild("sprechen")} ${gs ? "Unser Thema" : "Anliegen"}</h4><p class="antrag-thema">${esc(a.thema || "–")}</p>${a.worum ? `<p>${esc(a.worum)}</p>` : ""}
     ${vs.length ? `<h4>${bild(gs ? "idee" : "hand")} ${gs ? "Unsere Ideen" : "Vorschläge und Abstimmung in der Klasse"}</h4>
-      <table><tr><th>${esc(t.vorschlag)}</th><th>dafür</th><th>dagegen</th>${gs ? "" : "<th>Enth.</th>"}</tr>
-      ${vs.map((v) => `<tr><td>${esc(v.text)}</td><td>${v.ja || 0}</td><td>${v.nein || 0}</td>${gs ? "" : `<td>${v.enth || 0}</td>`}</tr>`).join("")}</table>` : ""}
+      <table><tr><th>${esc(t.vorschlag)}</th><th>Abstimmung</th></tr>
+      ${vs.map((v) => `<tr><td>${esc(v.text)}</td><td>${esc(abstimmungText(v, gs) || "–")}</td></tr>`).join("")}</table>` : ""}
     <h4>${bild("beschluss")} ${gs ? "Das wünschen wir uns" : "Unser Antrag"}</h4><p class="antrag-text">${esc(antrag || "…")}</p>
     <div class="prot-unterschriften">${[rolleAktiv(s, "leitung") ? t.leitung : null, "Klassenlehrkraft"].filter(Boolean).map((x) => `<div><div class="platz"></div><div class="linie">${esc(x)}</div></div>`).join("")}</div>
     <div class="antwort-box"><b>Antwort von: ${esc(a.weiterAn || "…")}</b> <span class="leise">– bitte ausfüllen und an die Klasse ${esc(k.name)} zurückgeben</span>
@@ -2223,7 +2339,7 @@ function antragText(k, s, a) {
   return [`${gs ? "Post von unserem Klassenrat" : "Antrag des Klassenrats"} der Klasse ${k.name}`, `An: ${a.weiterAn || "…"}`,
     `Besprochen in Sitzung Nr. ${s.nr} am ${datum(s.datum, true)}`, "",
     `${gs ? "Thema" : "Anliegen"}: ${a.thema || "–"}`, ...(a.worum ? [`Worum geht es: ${a.worum}`] : []),
-    ...(vs.length ? ["", gs ? "Unsere Ideen:" : "Vorschläge und Abstimmung:", ...vs.map((v) => `– ${v.text} (${v.ja || 0} dafür, ${v.nein || 0} dagegen${gs ? "" : `, ${v.enth || 0} Enthaltungen`})`)] : []),
+    ...(vs.length ? ["", gs ? "Unsere Ideen:" : "Vorschläge und Abstimmung:", ...vs.map((v) => `– ${v.text}${abstimmungText(v, gs) ? ` (${abstimmungText(v, gs)})` : ""}`)] : []),
     "", `${gs ? "Das wünschen wir uns" : "Unser Antrag"}: ${a.antrag || antragVorschlag(a) || "…"}`, "",
     ...(rolleAktiv(s, "leitung") && s.rollen.leitung ? [`Ansprechpartner/in: ${s.rollen.leitung} (${t.leitung})`] : []),
     ...(k.lehrkraft ? [`Klassenlehrkraft: ${k.lehrkraft}`] : []), `Bitte gebt der Klasse ${k.name} eine Rückmeldung. Danke!`].join("\n");
@@ -3127,7 +3243,7 @@ function prStandSenden() {
   const ort = ui.view === "sitzung" && ui.sitzungId === s.id ? { schritt: ui.schritt, idx: ui.anliegenIdx } : null;
   try {
     pr.conn.send({ typ: "pr-stand", schreiben: pr.schreiben && !s.gesperrt, ort, sitzung: { ...rest, unterschriften: {} },
-      klasse: { id: k.id, name: k.name, stufe: k.stufe, schueler: k.schueler, arten: k.arten || null, bausteine: k.bausteine || null, timer: k.timer, lehrkraft: k.lehrkraft } });
+      klasse: { id: k.id, name: k.name, stufe: k.stufe, schueler: k.schueler, arten: k.arten || null, bausteine: k.bausteine || null, timer: k.timer, lehrkraft: k.lehrkraft, umfang: k.umfang } });
   } catch (e) { /* getrennt */ }
 }
 function prNachricht(d) {
@@ -3251,6 +3367,10 @@ function viewKlasse() {
       <label class="feld">Klassenlehrkraft<input type="text" data-kk="lehrkraft" value="${esc(k.lehrkraft)}"></label>
       <label class="feld">Zeit pro ${k.stufe === "gs" ? "Thema" : "Anliegen"} (Minuten)<input type="number" min="1" max="60" data-kk="timer" data-typ="zahl" value="${k.timer || 10}"></label>
     </div>
+    <h3>Protokoll-Umfang <span class="leise klein">wie viel in der Sitzung mitgeschrieben wird</span></h3>
+    <div class="umfang-liste">${UMFAENGE.map(([x, l, h]) => `<label><input type="radio" name="umfang" data-kk="umfang" data-neu-zeichnen value="${x}" ${umfang(k) === x ? "checked" : ""}>
+      <span><b>${l}</b>${x === "kurz" ? " (empfohlen)" : ""}<br><span class="leise klein">${esc(h)}</span></span></label>`).join("")}</div>
+    <p class="leise klein">Was schon eingetragen ist, bleibt immer sichtbar. Der Umfang lässt sich auch während der Sitzung oben bei den ${k.stufe === "gs" ? "Themen" : "Anliegen"} umstellen.</p>
     <div class="ergebnis abstand"><label><input type="checkbox" data-kk="autoTimer" ${k.autoTimer === false ? "" : "checked"}> Timer startet beim Öffnen eines ${k.stufe === "gs" ? "Themas" : "Anliegens"} automatisch</label></div>
     <p class="leise klein">Jedes ${k.stufe === "gs" ? "Thema" : "Anliegen"} bekommt diese Zeit; sie lässt sich im ${k.stufe === "gs" ? "Thema" : "Anliegen"} ändern. Beim Wechsel hält der Timer an
       und läuft beim Zurückkehren weiter. Zwei Minuten vor Schluss gibt es einen kurzen Ton für die Zeitwächter/in; die Tafel zeigt die Restzeit.</p>
@@ -3652,6 +3772,7 @@ function ladenHinweis() {
   return "";
 }
 function meldung(text) {
+  document.querySelectorAll(".meldung").forEach((x) => x.remove());  // nicht übereinander
   const el = document.createElement("div");
   el.className = "meldung"; el.textContent = text;
   document.body.appendChild(el);
@@ -3770,8 +3891,16 @@ async function exportieren() {
 // ---------------------------------------------------------------------------
 // Ereignisse
 // ---------------------------------------------------------------------------
+// Beendete Sitzung, die noch ergänzt werden sollte: beim Verlassen sperren, sobald nichts mehr offen ist
+function sperrenWennErgaenzt() {
+  const s = ui.view === "sitzung" ? sitzung() : null;
+  if (!s?.sperreNachErgaenzen || s.anliegen.some((a) => a.spaeter)) return;
+  delete s.sperreNachErgaenzen;
+  if (state.sperre && !s.gesperrt) { s.gesperrt = Date.now(); meldung(`✓ Alles ergänzt – Sitzung Nr. ${s.nr} ist jetzt abgeschlossen und gesperrt.`); }
+  speichern();
+}
 const AKTIONEN = {
-  view(v) { ui.view = v; ui.entsperrt = null; if (v !== "auswertung") ui.auswertungFrei = false; ui.vertraulichFrei = false; render(); scrollTo(0, 0); },
+  view(v) { sperrenWennErgaenzt(); ui.view = v; ui.entsperrt = null; if (v !== "auswertung") ui.auswertungFrei = false; ui.vertraulichFrei = false; render(); scrollTo(0, 0); },
   async "auswertung-oeffnen"() {
     if (!state.sperre) {
       const r = await neuesPasswortDialog("Passwort festlegen", "Die Auswertung ist durch dasselbe Passwort geschützt wie abgeschlossene Sitzungen. Lege es einmalig fest.");
@@ -3836,7 +3965,12 @@ const AKTIONEN = {
         if (r === null) return;
         if (Array.isArray(r)) await pwSetzen(r[0]);
       }
-      if (state.sperre) s.gesperrt ||= Date.now();
+      if (state.sperre) {
+        if (s.anliegen.some((a) => a.spaeter)) {
+          s.sperreNachErgaenzen = true;
+          meldung("✎ Noch nicht alles ergänzt – die Sitzung wird gesperrt, sobald alles ergänzt ist.");
+        } else s.gesperrt ||= Date.now();
+      }
     }
     if (pr.rolle === "lehrkraft" && pr.sid === s.id) prBeenden();
     // Moderationskarten (Tafel) auf „Ende“ stellen, bevor die Übersicht erscheint
@@ -4285,6 +4419,31 @@ const AKTIONEN = {
     teile.reduce((o, k) => o[k], sitzung()).splice(i, 1);
     ui.ziel = null; speichern(); render();
   },
+  aufklappen(x) { ui.auf.add(x); render(); },
+  "rb-details"(bid) { ui.auf.has("rb:" + bid) ? ui.auf.delete("rb:" + bid) : ui.auf.add("rb:" + bid); render(); },
+  umfang(x) { klasse().umfang = x; speichern(); render(); },
+  urteil(arg) {
+    const [i, j, x] = arg.split("|"), v = sitzung().anliegen[i].vorschlaege[j];
+    v.urteil = v.urteil === x ? "" : x;
+    speichern(); render();
+  },
+  "beschluss-abst"(arg) {
+    const [i, x] = arg.split("|"), a = sitzung().anliegen[i];
+    a.einstimmig = a.einstimmig === x ? "" : x;
+    speichern(); render();
+  },
+  spaeter(i) {
+    const a = sitzung().anliegen[i];
+    if (a.spaeter) delete a.spaeter; else a.spaeter = true;
+    speichern(); render();
+  },
+  "ergaenzen-oeffnen"(arg) {
+    const [sid, i] = arg.split("|");
+    AKTIONEN.oeffnen(sid);
+    Object.assign(ui, { schritt: "anliegen", anliegenIdx: +i, ziel: null });
+    render(); scrollTo(0, 0);
+  },
+  "diktat-aus"() { state.diktatAus = true; speichern(); render(); },
   "rb-status"(arg) {
     const [bid, st] = arg.split("|"), s = sitzung();
     const r = s.rueckblick[bid] || (s.rueckblick[bid] = {});
@@ -4315,7 +4474,7 @@ const AKTIONEN = {
   "vorschlag-neu"(i) { sitzung().anliegen[i].vorschlaege.push({ text: "", von: [], ja: 0, nein: 0, enth: 0 }); speichern(); render(); },
   "beste-idee"(i) {
     const a = sitzung().anliegen[i];
-    const beste = a.vorschlaege.filter((v) => v.text).sort((x, y) => (y.ja || 0) - (x.ja || 0))[0];
+    const beste = a.vorschlaege.filter((v) => v.text).sort((x, y) => stimmGewicht(y) - stimmGewicht(x))[0];
     if (beste) { a.beschluss = beste.text; speichern(); render(); }
   },
   zaehlen(arg) {
@@ -4410,7 +4569,7 @@ const AKTIONEN = {
 };
 
 const ERLAUBT_GESPERRT = ["schritt", "anliegen-tab", "drucken", "view", "entsperren", "moderation", "mod-direkt", "tafel-wahl-direkt", "mod-tafel", "mod-hier", "mod-export", "mod-onedrive", "dialog-zu",
-  "rollen-hilfe", "antrag-drucken", "antrag-teilen"];
+  "rollen-hilfe", "antrag-drucken", "antrag-teilen", "aufklappen", "rb-details", "umfang", "diktat-aus"];
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
   if (!el || (el.tagName === "LABEL")) return;
