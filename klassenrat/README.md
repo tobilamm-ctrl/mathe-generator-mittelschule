@@ -39,6 +39,13 @@ Eine einzige HTML-Datei. Sie braucht weder Installation noch Internet und läuft
   beim Beschluss „einstimmig / mit Mehrheit“. Genaue Zahlen über „genau zählen“.
 - **Später ergänzen:** Ein Anliegen mit „✎ später ergänzen“ markieren, wenn in der Sitzung keine Zeit zum Aufschreiben ist. Die Startseite zeigt
   danach „Noch zu ergänzen“. Eine beendete Sitzung wird erst gesperrt, wenn alles ergänzt ist (beim Verlassen der Sitzung).
+- **Namen antippen statt schreiben:** In der Positivrunde (Kurz/Normal) genügt es, anzutippen, wer etwas gesagt hat; Text ist über
+  „Mit Text festhalten“ möglich. Bei Aussagen gibt es **Stichworte** zum Antippen („stimmt zu“, „sieht es anders“, „hat eine Idee“ …).
+  Im Kurz-/Normalmodus öffnet ein angetippter Name nicht automatisch die Tastatur. Das Protokoll zeigt Beiträge ohne Text als Namensliste.
+- **Sitzung vorbereitet:** Eine neue Sitzung übernimmt Anliegen aus dem Briefkasten und vertagte Anliegen gleich („Rückgängig“ möglich;
+  abschaltbar unter „Klasse“). Offene Beschlüsse stehen wie bisher im Rückblick.
+- **Abschluss schlanker:** Beim Öffnen des Abschlusses werden die Rollen für die nächste Sitzung und der nächste Termin (eine oder zwei Wochen
+  später) vorgeschlagen – einmal „✓ passt“ antippen. Das Blitzlicht lässt sich unter „Klasse“ abschalten.
 - **Rückblick in einer Zeile:** jeder offene Beschluss mit drei Knöpfen (umgesetzt / noch offen / nicht umsetzbar); „…“ öffnet Details und „teilweise“.
 - **Diktieren:** Ein Hinweis zeigt, wie man mit der Diktierfunktion des Geräts spricht statt tippt (iPad: Mikrofon auf der Tastatur,
   Windows: Windows-Taste + H). Das Tool selbst nimmt nichts auf.

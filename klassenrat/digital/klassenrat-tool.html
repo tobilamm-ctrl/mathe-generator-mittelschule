@@ -572,6 +572,11 @@ a.knopf { text-decoration: none; display: inline-flex; align-items: center; }
 .diktat .x { margin-left: auto; }
 .anliegen textarea, .zeilen textarea, .anliegen .mit-frueher input, .beschluss-box textarea { font-size: 1.05rem; }
 
+/* Paket 2: Namen antippen, Stichworte, Vorschläge */
+.chips.antippen .chip { min-width: 110px; justify-content: center; }
+.bausteine.stichworte .chip { background: var(--akzent-hell); border-color: transparent; color: var(--akzent-dunkel); font-weight: 700; font-style: normal; }
+.vorschlag-hinweis { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #fff8e1; border: 1px solid #f3e1a6; border-radius: 12px; padding: 8px 12px; margin: 0 0 10px; font-size: .9rem; }
+
 #druck { display: none; }
 @media print {
   @page { size: A4; margin: 12mm; }
@@ -679,6 +684,13 @@ const ARTEN = ["Kritik", "Wunsch", "Vorschlag", "Konflikt", "Information"];
 // Arten von Anliegen: Standard oder in den Klasseneinstellungen angepasst
 const arten = (k = klasse()) => (k?.arten?.length ? k.arten : ARTEN);
 // Satzanfänge: Standard je Schulart oder in den Klasseneinstellungen angepasst
+// Stichworte zum Antippen (statt eine Aussage auszuschreiben)
+const STICHWORTE = {
+  ms: { aussagen: ["stimmt zu", "sieht es anders", "hat eine Idee", "ist betroffen", "fragt nach", "schlägt vor"], positiv: ["bedankt sich", "lobt", "freut sich"] },
+  gs: { aussagen: ["findet das gut", "findet das nicht gut", "hat eine Idee", "ist traurig", "fragt nach"], positiv: ["sagt danke", "lobt", "freut sich"] },
+};
+// Im Kurz-/Normalmodus öffnet ein angetippter Name nicht sofort die Tastatur (iPad) – Text ist freiwillig
+const textFokus = () => umfang() === "ausfuehrlich";
 const bausteineFuer = (art, k = klasse()) => (k?.bausteine?.[art]?.length ? k.bausteine[art] : TEXTE[k?.stufe || "ms"].bausteine[art]);
 function bausteinHinzufuegen(art, text) {
   const k = klasse(), x = text.trim();
@@ -800,6 +812,13 @@ function neueSitzung() {
   if (letzte && Object.values(letzte.naechsteRollen || {}).some(Boolean)) s.rollen = { ...letzte.naechsteRollen };
   else s.rollen = rollenVorschlag(k, [], s);
   for (const [r] of ROLLEN) if (!rolleAktiv(s, r)) s.rollen[r] = "";
+  // vorbereiten: Anliegen aus dem Briefkasten und vertagte Anliegen gleich übernehmen (rückgängig möglich)
+  if (k.vorbereiten !== false) {
+    const bk = [...(k.briefkasten || [])], vertagt = (letzte?.anliegen || []).filter((a) => a.ergebnis === "vertagt");
+    for (const x of bk) s.anliegen.push(neuesAnliegen({ thema: x.thema, von: [...x.namen], art: x.art, worum: x.worum, ausBriefkasten: x.id }));
+    for (const a of vertagt) s.anliegen.push(neuesAnliegen({ aus: a.id, thema: a.thema, von: [...a.von], art: a.art, worum: a.worum + (a.worum ? "\n" : "") + `(vertagt aus Sitzung ${letzte.nr})` }));
+    if (bk.length || vertagt.length) { k.briefkasten = []; s.vorbereitet = { bk, vertagt: vertagt.length }; }
+  }
   k.sitzungen.push(s);
   ui.sitzungId = s.id; ui.schritt = "start"; ui.view = "sitzung"; ui.ziel = null; ui.anliegenIdx = 0;
   speichern(); render();
@@ -1217,7 +1236,7 @@ function viewSitzung() {
   if (s.anliegen.length && ui.anliegenIdx >= s.anliegen.length) ui.anliegenIdx = s.anliegen.length - 1;
   if (!zielGueltig()) ui.ziel = standardZiel();
   const inhalt = { start: schrittStart, positiv: schrittPositiv, rueckblick: schrittRueckblick, anliegen: schrittAnliegen, abschluss: schrittAbschluss, protokoll: schrittProtokoll }[ui.schritt](s, t);
-  const mitNamen = ui.schritt === "positiv" || (ui.schritt === "anliegen" && s.anliegen.length);
+  const mitNamen = (ui.schritt === "positiv" && positivMitText(s)) || (ui.schritt === "anliegen" && s.anliegen.length);
   return `
   <div class="titelzeile">
     ${pr.kind ? "" : `<button class="knopf rand" data-act="view" data-arg="sitzungen">← Übersicht</button>`}
@@ -1278,7 +1297,11 @@ function kurzname(n, alle) {
 function standardZiel() {
   const s = sitzung();
   if (ui.schritt === "positiv") return "positiv";
-  if (ui.schritt === "anliegen") return s.anliegen[ui.anliegenIdx] ? `anliegen.${ui.anliegenIdx}.aussagen` : null;
+  if (ui.schritt === "anliegen") {
+    const a = s.anliegen[ui.anliegenIdx];
+    if (!a) return null;
+    return teilOffen(a, "aussagen") ? `anliegen.${ui.anliegenIdx}.aussagen` : `anliegen.${ui.anliegenIdx}.von`;
+  }
   if (ui.schritt === "start" || ui.schritt === "abschluss") {
     const basis = ui.schritt === "start" ? "rollen" : "naechsteRollen";
     const aktiv = aktiveRollen(s);
@@ -1319,7 +1342,9 @@ function namenLeiste() {
       ${listePfad ? `<button class="knopf mini zweit" data-act="ziel" data-arg="${listePfad}" style="margin-left:auto">＋ neue Zeile</button>` : ""}</div>
     <div class="chips">${anwesend.map((n) => `<button class="chip ${gewaehlt.includes(n) ? "an" : ""}" data-act="name" data-arg="${esc(n)}" title="${esc(n)}">${esc(kurzname(n, k.schueler))}</button>`).join("")}
       ${z?.endsWith(".redeliste") ? "" : extras.map((n) => `<button class="chip extra ${gewaehlt.includes(n) ? "an" : ""}" data-act="name" data-arg="${n}">${n}</button>`).join("")}</div>
-    ${bausteinArt ? `<div class="bausteine"><span>${bild("stift", "s")} Satzanfänge:</span>${bausteine.map((x) => `<button class="chip baustein" data-act="baustein" data-arg="${esc(x)}">${esc(x.trim())} …</button>`).join("")}
+    ${bausteinArt ? `<div class="bausteine stichworte"><span>${bild("haken", "s")} Stichworte:</span>${STICHWORTE[k.stufe || "ms"][bausteinArt].map((x) =>
+      `<button class="chip stichwort" data-act="stichwort" data-arg="${esc(x)}">${esc(x)}</button>`).join("")}</div>` : ""}
+    ${bausteinArt && umfang() !== "kurz" ? `<div class="bausteine"><span>${bild("stift", "s")} Satzanfänge:</span>${bausteine.map((x) => `<button class="chip baustein" data-act="baustein" data-arg="${esc(x)}">${esc(x.trim())} …</button>`).join("")}
       <button class="chip baustein neu" data-act="baustein-neu" data-arg="${bausteinArt}" title="eigenen Satzanfang ergänzen">＋ eigener</button></div>` : ""}
   </div>`;
 }
@@ -1398,7 +1423,22 @@ function diktatHinweis() {
   return `<p class="diktat">🎤 <span><b>Diktieren statt tippen:</b> ins Textfeld tippen, dann ${wie} und sprechen.</span>
     <button class="x" data-act="diktat-aus" title="Hinweis ausblenden">✕</button></p>`;
 }
+// Positivrunde mit Text (ausführlich, aufgeklappt oder schon Text vorhanden) – sonst nur Namen antippen
+const positivMitText = (s) => umfang() === "ausfuehrlich" || ui.auf.has("positiv:text") || s.positiv.some((z) => z.text);
 function schrittPositiv(s, t) {
+  if (!positivMitText(s)) {
+    const k = klasse(), anwesend = k.schueler.filter((n) => !s.fehlend.includes(n));
+    const hat = (n) => s.positiv.some((z) => z.namen.includes(n));
+    const zahl = s.positiv.filter((z) => z.namen.length || z.text).length;
+    return `<div class="karte akzent">
+      <h3 style="margin-top:0">${bild("stern", "m")} ${t.positiv} <span class="leise klein">${t.positivTipp}</span></h3>
+      <p class="leise" style="margin-top:0">Wer etwas gesagt hat, antippen – mehr muss nicht notiert werden. ${zahl ? `<b>${zahl} ${zahl === 1 ? "Beitrag" : "Beiträge"}</b>` : ""}</p>
+      ${k.schueler.length ? `<div class="chips gross antippen">${anwesend.map((n) => `<button class="chip ${hat(n) ? "an" : ""}" data-act="positiv-name" data-arg="${esc(n)}" title="${esc(n)}">${hat(n) ? "✓ " : ""}${esc(kurzname(n, k.schueler))}</button>`).join("")}
+        <button class="chip extra ${hat("Lehrkraft") ? "an" : ""}" data-act="positiv-name" data-arg="Lehrkraft">${hat("Lehrkraft") ? "✓ " : ""}Lehrkraft</button></div>`
+        : `<p class="leise">Keine Klassenliste hinterlegt.</p>`}
+      <div class="aufklapp-zeile">${aufklappKnopf({ id: "positiv" }, "text", "Mit Text festhalten")}</div>
+    </div>`;
+  }
   return `${diktatHinweis()}<div class="karte akzent">
     <h3 style="margin-top:0">${bild("stern", "m")} ${t.positiv} <span class="leise klein">${t.positivTipp}</span></h3>
     ${namenZeilen(s.positiv, "positiv", "Was wurde gesagt?", t.positiv)}
@@ -1497,6 +1537,10 @@ function schrittAnliegen(s, t) {
     <div class="aktionen abstand"><button class="knopf mini" data-act="bk-alle">Alle übernehmen</button></div></div></div>` : ""}
   ${vertagt.length ? `<div class="hinweis-box info">${bild("zurueck", "m")}<div><b>Vertagt aus Sitzung ${vorher.nr}:</b> ${vertagt.map((a) => esc(a.thema || "ohne Thema")).join(", ")}
     <div class="aktionen abstand"><button class="knopf mini" data-act="vertagt-uebernehmen">Übernehmen</button></div></div></div>` : ""}
+  ${s.vorbereitet && !pr.kind ? `<div class="hinweis-box info">${bild("briefkasten", "m")}<div style="flex:1"><b>Schon vorbereitet:</b>
+    ${[s.vorbereitet.bk.length ? `${s.vorbereitet.bk.length} aus dem Briefkasten` : "", s.vorbereitet.vertagt ? `${s.vorbereitet.vertagt} vertagt aus der letzten Sitzung` : ""].filter(Boolean).join(" und ")} übernommen.
+    <div class="aktionen abstand"><button class="knopf mini" data-act="vorbereitet-ok">Passt so</button>
+      <button class="knopf mini rand" data-act="vorbereitet-zurueck">Rückgängig</button></div></div></div>` : ""}
   ${pr.kind ? "" : `<div class="anliegen-leiste">${umfangWahl(k)}${s.anliegen.length ? zeitplanZeile(s, k, t) : ""}</div>`}
   ${s.anliegen.length ? diktatHinweis() : ""}
   ${s.anliegen.length ? anliegenKarte(s.anliegen[ui.anliegenIdx], ui.anliegenIdx, t, k)
@@ -1663,15 +1707,33 @@ function zaehler(pfad, wert, icon, titel) {
     <button data-act="zaehlen" data-arg="${pfad}|1" aria-label="${titel} mehr">+</button></span>`;
 }
 
+const blitzAn = (k = klasse()) => k?.blitzlicht !== false;
+// Beim Öffnen des Abschlusses: Rollen für die nächste Sitzung und den Termin vorschlagen (nur wenn noch leer)
+function naechsteVorschlagen(s) {
+  if (!s || istGesperrt(s) || pr.kind) return;
+  const k = klasse();
+  let neu = false;
+  if (aktiveRollen(s).length && aktiveRollen(s).every(([r]) => !s.naechsteRollen[r])) {
+    s.naechsteRollen = rollenVorschlag(k, [], s); s.rollenVorgeschlagen = true; neu = true;
+  }
+  const tage = k.rhythmus ?? 7;
+  if (!s.naechsterTermin && tage > 0 && s.datum) {
+    const d = new Date(s.datum + "T12:00"); d.setDate(d.getDate() + tage);
+    s.naechsterTermin = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    s.terminVorgeschlagen = true; neu = true;
+  }
+  if (neu) speichern();
+}
 function schrittAbschluss(s, t) {
   const fb = blitzOptionen();
   const rollen = rollenFelder(s.naechsteRollen, "naechsteRollen", t);
   return `
   <div class="karte akzent">
-    <div class="titelzeile" style="margin-bottom:8px"><h3 style="margin:0">${bild("froh", "m")} ${t.feedback} <span class="leise klein">antippen zum Zählen</span></h3>
+    ${blitzAn() ? `<div class="titelzeile" style="margin-bottom:8px"><h3 style="margin:0">${bild("froh", "m")} ${t.feedback} <span class="leise klein">antippen zum Zählen</span></h3>
       <button class="knopf zweit" data-act="blitz-vollbild" style="margin-left:auto">⛶ Vollbild zum Herumgeben</button></div>
     <div class="feedback">${fb.map(([k, ic, l]) => `<div class="fb" data-act="zaehlen" data-arg="feedback.${k}|1">${bild(ic)}<b>${s.feedback[k] || 0}</b><span>${l}</span>
-      <button class="x" data-act="zaehlen" data-arg="feedback.${k}|-1" title="einen abziehen">− 1</button></div>`).join("")}</div>
+      <button class="x" data-act="zaehlen" data-arg="feedback.${k}|-1" title="einen abziehen">− 1</button></div>`).join("")}</div>`
+      : `<h3 style="margin-top:0">${bild("froh", "m")} ${t.abschluss}</h3>`}
     <label class="feld abstand">${bild("idee", "s")} Das nehmen wir uns für die nächste Sitzung vor<input type="text" data-k="vorsatz" value="${esc(s.vorsatz)}"></label>
   </div>
   ${istGesperrt(s) ? "" : namenLeiste()}
@@ -1679,8 +1741,10 @@ function schrittAbschluss(s, t) {
     <div class="titelzeile" style="margin-bottom:6px"><h3 style="margin:0">${bild("kalender")} Nächste Sitzung</h3>
       <span class="aktionen" style="margin-left:auto">${aktiveRollen(s).length ? `<button class="knopf mini rand" data-act="rollen-hilfe" data-arg="naechsteRollen">📋 Rollen-Hilfen</button>
         <button class="knopf mini zweit" data-act="rollen-vorschlag" data-arg="naechsteRollen">Rollen vorschlagen</button>` : ""}</span></div>
+    ${s.rollenVorgeschlagen && aktiveRollen(s).length && !istGesperrt(s) ? `<p class="vorschlag-hinweis">${bild("idee", "s")} Vorgeschlagen: wer am seltensten dran war. Passt so? Zum Ändern ein Feld antippen und oben einen Namen wählen.
+      <button class="knopf mini" data-act="vorschlag-ok">✓ passt</button></p>` : ""}
     ${rollen}
-    <div class="raster abstand"><label class="feld">Nächster Klassenrat am<input type="date" data-k="naechsterTermin" value="${esc(s.naechsterTermin)}"></label>
+    <div class="raster abstand"><label class="feld"><span class="zeile">Nächster Klassenrat am ${s.terminVorgeschlagen ? `<span class="leise klein">(vorgeschlagen)</span>` : ""}</span><input type="date" data-k="naechsterTermin" value="${esc(s.naechsterTermin)}"></label>
     <label class="feld"><span class="zeile">Ende der Sitzung <button class="knopf mini rand" data-act="zeit" data-arg="ende">jetzt</button></span><input type="time" data-k="ende" value="${esc(s.ende)}"></label></div>
   </div>`;
 }
@@ -1731,8 +1795,10 @@ function moderationsKarten() {
     add("anliegen", gs ? "idee" : "hand", titel, gs ? "Wer hat eine Idee, was wir machen können?" : "Welche Lösungsvorschläge gibt es?",
       gs ? "Wir stimmen ab: Wer ist dafür? Wer ist dagegen?" : "Wir stimmen ab: Wer ist dafür? Wer ist dagegen? Wer enthält sich? – Wer übernimmt das, und bis wann?");
   });
-  add("abschluss", "froh", t.abschluss, gs ? "Wie fandet ihr unseren Klassenrat heute?" : "Zum Schluss das Blitzlicht: Wie fandet ihr die heutige Sitzung?");
-  karten.at(-1).blitz = true;
+  if (blitzAn(k)) {
+    add("abschluss", "froh", t.abschluss, gs ? "Wie fandet ihr unseren Klassenrat heute?" : "Zum Schluss das Blitzlicht: Wie fandet ihr die heutige Sitzung?");
+    karten.at(-1).blitz = true;
+  } else add("abschluss", "froh", t.abschluss, gs ? "Was nehmen wir uns für das nächste Mal vor?" : "Zum Schluss: Was nehmen wir uns für die nächste Sitzung vor?");
   // immer zeigen – die Namen erscheinen, sobald sie im Protokoll eingetragen werden
   const neu = aktiveRollen(s).map(([r]) => `${t[r]}: <b>${s.naechsteRollen[r] ? n(s.naechsteRollen[r]) : "…"}</b>`).join("<br>");
   const terminText = s.naechsterTermin ? `${gs ? "Der nächste Klassenrat ist am" : "Nächster Klassenrat:"} <b>${datum(s.naechsterTermin, true)}</b>` : "";
@@ -2210,6 +2276,13 @@ function schrittProtokoll(s, t) {
 }
 
 // --- Protokoll (Vorschau und Druck) -------------------------------------------
+// Zeilen mit Text als Tabelle, Zeilen nur mit Namen als kurze Liste („Beiträge: Anna, Ben …“)
+function namenUndText(zeilen, wort, tab) {
+  if (!zeilen.length) return `<p class="leise">–</p>`;
+  const mit = zeilen.filter((z) => z.text), ohne = zeilen.filter((z) => !z.text);
+  return (mit.length ? tab(["Name", "Aussage"], mit.map((z) => [esc(namenText(z.namen)), esc(z.text)])) : "")
+    + (ohne.length ? `<p><b>${mit.length ? "Außerdem" : `${ohne.length} ${wort}`}:</b> ${esc(ohne.map((z) => namenText(z.namen)).join(", "))}</p>` : "");
+}
 function protokollHTML(s) {
   const k = klasse(), t = TEXTE[k.stufe];
   const anw = k.schueler.length ? `${k.schueler.length - s.fehlend.length} von ${k.schueler.length}` : "–";
@@ -2230,7 +2303,7 @@ function protokollHTML(s) {
   ${s.fehlend.length ? `<p><b>Es fehlen:</b> ${s.fehlend.map(esc).join(", ")}</p>` : ""}
 
   <h4>${bild("stern")} 1 · ${t.positiv}</h4>
-  ${tab(["Name", "Aussage"], voll(s.positiv).map((z) => [esc(namenText(z.namen)), esc(z.text)]))}
+  ${namenUndText(voll(s.positiv), "Beiträge", tab)}
 
   <h4>${bild("zurueck")} 2 · ${t.rueckblick}</h4>
   ${tab(["Beschluss vom", "Worum ging es?", "Beschluss", "zuständig", "Ergebnis", "Bemerkung"], offen.map((b) => {
@@ -2246,7 +2319,7 @@ function protokollHTML(s) {
       <p><b>${t.von}:</b> ${esc(namenText(a.von) || "–")}${a.art ? ` &nbsp;·&nbsp; <b>Art:</b> ${esc(a.art)}` : ""}${sprechzeitText(a)
         ? ` &nbsp;·&nbsp; <b>Zeit:</b> ${sprechzeitText(a)} (geplant ${minutenFuer(a, k)} min)` : ""}</p>
       ${a.worum ? `<p><b>${t.worum.replace(/ \(.*\)/, "")}</b> ${esc(a.worum)}</p>` : ""}
-      ${voll(a.aussagen).length ? `<p><b>${t.aussagen}</b></p>` + tab(["Name", "Aussage"], voll(a.aussagen).map((z) => [esc(namenText(z.namen)), esc(z.text)])) : ""}
+      ${voll(a.aussagen).length ? `<p><b>${t.aussagen}</b></p>` + namenUndText(voll(a.aussagen), "Wortmeldungen", tab) : ""}
       ${vs.length ? `<p><b>${t.vorschlaege}</b></p>` + tab([t.vorschlag, "von", "Abstimmung"],
         vs.map((v) => [esc(v.text), esc(namenText(v.von)), esc(abstimmungText(v, k.stufe === "gs") || "–")])) : ""}
       <p><b>Ergebnis:</b> ${erg}${a.einstimmig ? ` (${esc(a.einstimmig)})` : ""}</p>
@@ -2255,7 +2328,7 @@ function protokollHTML(s) {
   }).join("") : `<p class="leise">–</p>`}
 
   <h4>${bild("froh")} 4 · ${t.abschluss}</h4>
-  <p><b>${t.feedback}</b> &nbsp; ${bild("froh", "s")} ${s.feedback.gut || 0} &nbsp; ${bild("mittel", "s")} ${s.feedback.mittel || 0} &nbsp; ${bild("traurig", "s")} ${s.feedback.schlecht || 0}</p>
+  ${blitzAn(k) || s.feedback.gut || s.feedback.mittel || s.feedback.schlecht ? `<p><b>${t.feedback}</b> &nbsp; ${bild("froh", "s")} ${s.feedback.gut || 0} &nbsp; ${bild("mittel", "s")} ${s.feedback.mittel || 0} &nbsp; ${bild("traurig", "s")} ${s.feedback.schlecht || 0}</p>` : ""}
   ${s.vorsatz ? `<p><b>Vorsatz:</b> ${esc(s.vorsatz)}</p>` : ""}
   ${aktiveRollen(s).length ? `<p><b>Rollen nächste Sitzung:</b> ${aktiveRollen(s).map(([r]) => `${t[r]}: ${esc(s.naechsteRollen[r] || "–")}`).join(" · ")}</p>` : ""}
   <p><b>Nächster Klassenrat:</b> ${datum(s.naechsterTermin, true)}</p>
@@ -3371,6 +3444,12 @@ function viewKlasse() {
     <div class="umfang-liste">${UMFAENGE.map(([x, l, h]) => `<label><input type="radio" name="umfang" data-kk="umfang" data-neu-zeichnen value="${x}" ${umfang(k) === x ? "checked" : ""}>
       <span><b>${l}</b>${x === "kurz" ? " (empfohlen)" : ""}<br><span class="leise klein">${esc(h)}</span></span></label>`).join("")}</div>
     <p class="leise klein">Was schon eingetragen ist, bleibt immer sichtbar. Der Umfang lässt sich auch während der Sitzung oben bei den ${k.stufe === "gs" ? "Themen" : "Anliegen"} umstellen.</p>
+    <h3>Ablauf vereinfachen</h3>
+    <div class="ergebnis"><label><input type="checkbox" data-kk="vorbereiten" ${k.vorbereiten === false ? "" : "checked"}> Neue Sitzung vorbereiten: Anliegen aus dem Briefkasten und vertagte Anliegen gleich übernehmen</label></div>
+    <div class="ergebnis abstand"><label><input type="checkbox" data-kk="blitzlicht" ${blitzAn(k) ? "checked" : ""}> Blitzlicht am Ende der Sitzung</label></div>
+    <label class="feld abstand" style="max-width:360px">Nächsten Termin vorschlagen
+      <select data-kk="rhythmus" data-typ="zahl"><option value="7" ${(k.rhythmus ?? 7) === 7 ? "selected" : ""}>eine Woche später</option>
+        <option value="14" ${k.rhythmus === 14 ? "selected" : ""}>zwei Wochen später</option><option value="0" ${k.rhythmus === 0 ? "selected" : ""}>keinen Termin vorschlagen</option></select></label>
     <div class="ergebnis abstand"><label><input type="checkbox" data-kk="autoTimer" ${k.autoTimer === false ? "" : "checked"}> Timer startet beim Öffnen eines ${k.stufe === "gs" ? "Themas" : "Anliegens"} automatisch</label></div>
     <p class="leise klein">Jedes ${k.stufe === "gs" ? "Thema" : "Anliegen"} bekommt diese Zeit; sie lässt sich im ${k.stufe === "gs" ? "Thema" : "Anliegen"} ändern. Beim Wechsel hält der Timer an
       und läuft beim Zurückkehren weiter. Zwei Minuten vor Schluss gibt es einen kurzen Ton für die Zeitwächter/in; die Tafel zeigt die Restzeit.</p>
@@ -3916,7 +3995,8 @@ const AKTIONEN = {
     Object.assign(ui, { sitzungId: sid, schritt: s.gesperrt ? "protokoll" : "start", view: "sitzung", ziel: null, anliegenIdx: 0, entsperrt: null });
     render(); scrollTo(0, 0);
   },
-  schritt(s) { ui.schritt = s; ui.ziel = null; render(); scrollTo(0, 0); },
+  schritt(x) { ui.schritt = x; ui.ziel = null; if (x === "abschluss") naechsteVorschlagen(sitzung()); render(); scrollTo(0, 0); },
+  "vorschlag-ok"() { const s = sitzung(); delete s.rollenVorgeschlagen; delete s.terminVorgeschlagen; speichern(); render(); },
   ziel(pfad) {
     ui.ziel = pfad;
     if (zielArt(pfad) === "zeile") ui.fokus = pfad + ".text";
@@ -3929,9 +4009,9 @@ const AKTIONEN = {
     const umschalten = (liste) => { const i = liste.indexOf(n); i >= 0 ? liste.splice(i, 1) : liste.push(n); };
     if (art === "liste") {
       w.push({ namen: [n], text: "" });
-      ui.ziel = `${z}.${w.length - 1}`; ui.fokus = ui.ziel + ".text";
+      ui.ziel = `${z}.${w.length - 1}`; if (textFokus()) ui.fokus = ui.ziel + ".text";
     } else if (art === "zeile") {
-      umschalten(w.namen); ui.fokus = z + ".text";
+      umschalten(w.namen); if (textFokus()) ui.fokus = z + ".text";
     } else if (art === "mehrere") {
       umschalten(w);
     } else {
@@ -4049,7 +4129,21 @@ const AKTIONEN = {
     const a = sitzung().anliegen[i], n = a.redeliste.shift();
     if (!n) return;
     a.aussagen.push({ namen: [n], text: "" });
-    ui.ziel = `anliegen.${i}.aussagen.${a.aussagen.length - 1}`; ui.fokus = ui.ziel + ".text";
+    ui.ziel = `anliegen.${i}.aussagen.${a.aussagen.length - 1}`; if (textFokus()) ui.fokus = ui.ziel + ".text";
+    speichern(); render();
+  },
+  // Stichwort an die gewählte Zeile hängen (ohne Tastatur); ohne Zeile: neue Zeile, der nächste Name kommt dazu
+  stichwort(x) {
+    const z = ui.ziel, art = zielArt(z);
+    if (art === "liste") { const l = wertAn(z); l.push({ namen: [], text: x }); ui.ziel = `${z}.${l.length - 1}`; }
+    else if (art === "zeile") { const r = wertAn(z); r.text = r.text.trim() ? (r.text.includes(x) ? r.text : r.text.trim().replace(/[.;,]$/, "") + "; " + x) : x; }
+    else return;
+    speichern(); render();
+  },
+  "positiv-name"(n) {
+    const s = sitzung(), i = s.positiv.findIndex((z) => z.namen.length === 1 && z.namen[0] === n && !z.text);
+    if (i >= 0) s.positiv.splice(i, 1);
+    else if (!s.positiv.some((z) => z.namen.includes(n))) s.positiv.push({ namen: [n], text: "" });
     speichern(); render();
   },
   baustein(x) {
@@ -4419,7 +4513,7 @@ const AKTIONEN = {
     teile.reduce((o, k) => o[k], sitzung()).splice(i, 1);
     ui.ziel = null; speichern(); render();
   },
-  aufklappen(x) { ui.auf.add(x); render(); },
+  aufklappen(x) { ui.auf.add(x); if (x.endsWith(":aussagen") || x === "positiv:text") ui.ziel = null; render(); },
   "rb-details"(bid) { ui.auf.has("rb:" + bid) ? ui.auf.delete("rb:" + bid) : ui.auf.add("rb:" + bid); render(); },
   umfang(x) { klasse().umfang = x; speichern(); render(); },
   urteil(arg) {
@@ -4463,6 +4557,18 @@ const AKTIONEN = {
       s.anliegen.splice(+i, 1); ui.anliegenIdx = Math.max(0, Math.min(ui.anliegenIdx, s.anliegen.length - 1)); ui.ziel = null;
       speichern(); render();
     }
+  },
+  "vorbereitet-ok"() { delete sitzung().vorbereitet; speichern(); render(); },
+  "vorbereitet-zurueck"() {
+    const k = klasse(), s = sitzung(), v = s.vorbereitet;
+    if (!v) return;
+    const ids = new Set(v.bk.map((x) => x.id));
+    const weg = s.anliegen.filter((a) => (a.ausBriefkasten && ids.has(a.ausBriefkasten)) || a.aus);
+    if (weg.some((a) => a.ergebnis || a.aussagen.length || a.beschluss) && !confirm("Einige dieser Anliegen wurden schon bearbeitet. Trotzdem rückgängig machen?")) return;
+    s.anliegen = s.anliegen.filter((a) => !weg.includes(a));
+    k.briefkasten = [...v.bk.filter((x) => !(k.briefkasten || []).some((y) => y.id === x.id)), ...(k.briefkasten || [])];
+    delete s.vorbereitet; ui.anliegenIdx = 0; ui.ziel = null;
+    speichern(); render();
   },
   "vertagt-uebernehmen"() {
     const s = sitzung(), vorher = sortiert(klasse()).filter((x) => x.nr < s.nr).at(-1);
@@ -4587,6 +4693,7 @@ document.addEventListener("input", (e) => {
       if (!sitzung().rueckblick[bid]) return;
     }
     pfadSetzen(sitzung(), el.dataset.k, wert);
+    if (el.dataset.k === "naechsterTermin") delete sitzung().terminVorgeschlagen;
   } else if (el.dataset.kk && klasse()) {
     pfadSetzen(klasse(), el.dataset.kk, wert);
   } else return;
